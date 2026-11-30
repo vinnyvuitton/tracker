@@ -1,5 +1,5 @@
-const CACHE = "workout-2-shell-v76";
-const SHELL = ["./", "./index.html", "./styles.css?v=2.16.42", "./workout-domain.js?v=2.16.42", "./migration.js?v=2.16.42", "./entry-timing.js?v=2.16.42", "./app.js?v=2.16.42", "./manifest.webmanifest?v=2.16.42", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
+const CACHE = "workout-2-shell-v77";
+const SHELL = ["./", "./index.html", "./styles.css?v=2.16.43", "./workout-domain.js?v=2.16.43", "./migration.js?v=2.16.43", "./entry-timing.js?v=2.16.43", "./app.js?v=2.16.43", "./manifest.webmanifest?v=2.16.43", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

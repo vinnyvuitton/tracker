@@ -1561,7 +1561,7 @@
         (total == null ? ' starting point' : '') + '</strong></div>';
       picker = '<label class="field strength-load-picker">Used:<input type="number" inputmode="decimal" min="0.1" step="any" max="' +
         esc(exercise.equipment.max) + '" aria-label="Total load used in pounds" data-exercise-load="' + esc(id) + '" placeholder="' + esc(exercise.equipment.start) + '" value="' + esc(total) + '"></label>';
-    } else if (exercise.equipment?.type === "bodyweight") {
+    } else if (exercise.equipment?.type === "bodyweight" && !exercise.fixedLoad) {
       var variations = ["Floor push-up", "Incline push-up", "Knee push-up", "Weighted push-up"];
       if (exercise.tempoPushUp) variations.push("Feet on bench");
       var chosen = log.load || exercise.equipment.start;

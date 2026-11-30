@@ -216,6 +216,7 @@
     const overrides = datedOverrides?.[date];
     if (plan.type !== "Strength" || (!active && !overrides)) return plan;
     const finisher = active && update.finisher;
+    const insertion = active && update.insertion;
     const sections = plan.sections.map(section => ({
       ...section,
       exercises: section.exercises.map(exercise => {
@@ -225,6 +226,14 @@
         return override ? {...updated, ...override, fixedLoad: true} : updated;
       })
     }));
+    if (insertion && date >= insertion.from && plan.title === insertion.planTitle) {
+      for (const section of sections) {
+        const index = section.exercises.findIndex(exercise => exercise.name === insertion.after);
+        if (index < 0) continue;
+        section.exercises.splice(index + 1, 0, insertion.exercise);
+        break;
+      }
+    }
     if (finisher && date >= finisher.from && plan.title === finisher.planTitle && sections.length) {
       const last = sections.at(-1);
       last.exercises.push(finisher.exercise);
