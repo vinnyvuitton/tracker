@@ -1509,15 +1509,40 @@
     },
     "incline-dumbbell-bench-press": {
       avoid: "Elbows flared to 90 degrees from the torso.",
-      cue: "Elbows tucked about 45 degrees, lower toward the upper chest, shoulder blades pinned back."
+      cue: "Elbows tucked about 45 degrees, lower toward the upper chest, shoulder blades pinned back.",
+      stills: "incline-press",
+      alt: ["Incline press at the bottom with elbows flared", "Incline press at the bottom with elbows closer to the torso"]
+    },
+    "chest-supported-dumbbell-row": {
+      avoid: "Pulling the dumbbells straight up.",
+      cue: "Keep your chest on the bench and pull the dumbbells in a slight arc toward your hips.",
+      stills: "chest-supported-row",
+      alt: ["Chest-supported row with a straight vertical dumbbell path", "Chest-supported row with the dumbbell path curving toward the hips"]
+    },
+    "incline-rear-delt-raise": {
+      avoid: "Shrugging or squeezing your shoulder blades together as you raise the weights.",
+      cue: "Keep your shoulders down and sweep the dumbbells out to the sides with a soft bend in your elbows.",
+      stills: "rear-delt-raise",
+      alt: ["Rear delt raise with the upper back highlighted as the shoulders pull together", "Rear delt raise with both arms sweeping wide and elbows slightly bent"]
+    },
+    "dumbbell-hammer-curl": {
+      avoid: "Letting your wrist bend back during the curl.",
+      cue: "Keep your wrist in line with your forearm.",
+      stills: "hammer-curl",
+      stillSizes: [[372, 507], [372, 507]],
+      alt: ["Side view of a hammer curl with the wrist bent back", "Side view of a hammer curl with the wrist in line with the forearm"]
     },
     "overhead-dumbbell-triceps-extension": {
       avoid: "Elbows drifting out wide or upper arms moving.",
       cue: "Elbows point up and stay close to your head; only the forearms move."
     },
     "lying-dumbbell-triceps-extension": {
-      avoid: "Upper arms swinging back and forth.",
-      cue: "Upper arms still and pointed at the ceiling; only the forearms move."
+      avoid: "Letting your upper arms swing back.",
+      cue: "Keep your upper arms steady and bend at the elbows.",
+      stills: "triceps-extension",
+      stillFormat: "png",
+      stillSizes: [[1316, 736], [1308, 744]],
+      alt: ["Lying triceps extension with the upper arms swung back toward the bench", "Lying triceps extension with the upper arms held up as the elbows bend"]
     }
   };
 
@@ -1526,9 +1551,11 @@
     if (!check) return "";
     var stills = check.stills ? '<div class="strength-form-stills">' + ["avoid", "do"].map(function (kind, index) {
       var icon = index === 0 ? "❌" : "✅", label = index === 0 ? "Avoid" : "Do";
+      var [width, height] = check.stillSizes?.[index] || [360, 640];
+      var file = check.stills + '-' + kind + '.' + (check.stillFormat || 'jpg');
       return '<figure><figcaption><span aria-hidden="true">' + icon + '</span> ' + label +
-        '</figcaption><img src="./form-check/' + check.stills + '-' + kind + '.jpg" alt="' + esc(check.alt[index]) +
-        '" width="360" height="640" loading="lazy" decoding="async"></figure>';
+        '</figcaption><img src="./form-check/' + file + '" alt="' + esc(check.alt[index]) +
+        '" width="' + width + '" height="' + height + '" loading="lazy" decoding="async"></figure>';
     }).join("") + '</div>' : "";
     return '<details class="strength-form-check"><summary>Form check</summary><div class="strength-form-cues">' +
       '<p><span aria-hidden="true">❌</span><span><strong>Avoid:</strong> ' + esc(check.avoid) + '</span></p>' +
