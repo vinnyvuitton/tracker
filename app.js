@@ -1488,6 +1488,54 @@
     });
   }
 
+  var STRENGTH_FORM_CHECKS = {
+    "seated-dumbbell-shoulder-press": {
+      avoid: "Elbows flared straight out to the sides, in line with the shoulders.",
+      cue: "Elbows slightly in front of the body (about 30 degrees), dumbbells stacked over the elbows, press up and slightly in.",
+      stills: "shoulder",
+      alt: ["Seated press with elbows flared wide", "Seated press with elbows slightly forward and dumbbells stacked over them"]
+    },
+    "dumbbell-lateral-raise": {
+      avoid: "Locked straight arms, shrugging the traps.",
+      cue: "Soft bend in the elbows, slight forward lean, arms a little in front of the body, lead with the elbows, stop at shoulder height.",
+      stills: "lateral",
+      alt: ["Lateral raise with straight arms lifted above the shoulders", "Lateral raise at shoulder height with the arms slightly forward"]
+    },
+    "dumbbell-flat-bench-press": {
+      avoid: "Elbows flared to 90 degrees from the torso.",
+      cue: "Elbows tucked about 45 degrees, lower toward the lower chest, forearms vertical, shoulder blades pinned back.",
+      stills: "flat",
+      alt: ["Flat bench press at the bottom with elbows flared", "Flat bench press at the bottom with elbows tucked toward the torso"]
+    },
+    "incline-dumbbell-bench-press": {
+      avoid: "Elbows flared to 90 degrees from the torso.",
+      cue: "Elbows tucked about 45 degrees, lower toward the upper chest, shoulder blades pinned back."
+    },
+    "overhead-dumbbell-triceps-extension": {
+      avoid: "Elbows drifting out wide or upper arms moving.",
+      cue: "Elbows point up and stay close to your head; only the forearms move."
+    },
+    "lying-dumbbell-triceps-extension": {
+      avoid: "Upper arms swinging back and forth.",
+      cue: "Upper arms still and pointed at the ceiling; only the forearms move."
+    }
+  };
+
+  function renderStrengthFormCheck(id) {
+    var check = STRENGTH_FORM_CHECKS[id];
+    if (!check) return "";
+    var stills = check.stills ? '<div class="strength-form-stills">' + ["avoid", "do"].map(function (kind, index) {
+      var icon = index === 0 ? "❌" : "✅", label = index === 0 ? "Avoid" : "Do";
+      return '<figure><figcaption><span aria-hidden="true">' + icon + '</span> ' + label +
+        '</figcaption><img src="./form-check/' + check.stills + '-' + kind + '.jpg" alt="' + esc(check.alt[index]) +
+        '" width="360" height="640" loading="lazy" decoding="async"></figure>';
+    }).join("") + '</div>' : "";
+    return '<details class="strength-form-check"><summary>Form check</summary><div class="strength-form-cues">' +
+      '<p><span aria-hidden="true">❌</span><span><strong>Avoid:</strong> ' + esc(check.avoid) + '</span></p>' +
+      '<p><span aria-hidden="true">✅</span><span><strong>Do:</strong> ' + esc(check.cue) + '</span></p>' +
+      stills + '</div></details>';
+  }
+
   function renderStrengthMore(exercise, entries, reason, setup) {
     var weightWords = /\d\s*[-–—]?\s*(?:lbs?|pounds?)\b/i;
     var note = (exercise.coachingNote || "").split(/(?<=[.!?])\s+/).map(function (sentence) {
@@ -1572,7 +1620,7 @@
     var addSet = '<button type="button" class="ghost add-set" ' +
       (exercise.name === "Side Plank" ? "data-add-side-plank-set" : "data-add-set") + '="' + id + '">+ Add set</button>';
     var lastTime = entries.length ? '<p class="strength-last-time"><strong>Last time:</strong> ' + esc(entries[0].summary) + '</p>' : '';
-    return recommendation + lastTime + '<div class="strength-log-row" data-strength-log="' + id + '">' +
+    return recommendation + renderStrengthFormCheck(id) + lastTime + '<div class="strength-log-row" data-strength-log="' + id + '">' +
       renderTimedExerciseTimer(plan, exercise, id) + renderSetInputs(exercise, id, log) +
       '<div class="strength-log-meta">' + picker + addSet + '</div>' + renderEffortButtons(exercise, id, log) +
       '</div>' + renderStrengthMore(exercise, entries, reason, setup);

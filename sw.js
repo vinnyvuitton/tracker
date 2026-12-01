@@ -1,5 +1,6 @@
-const CACHE = "workout-2-shell-v77";
-const SHELL = ["./", "./index.html", "./styles.css?v=2.16.43", "./workout-domain.js?v=2.16.43", "./migration.js?v=2.16.43", "./entry-timing.js?v=2.16.43", "./app.js?v=2.16.43", "./manifest.webmanifest?v=2.16.43", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
+const CACHE = "workout-2-shell-v78";
+const FORM_STILLS = ["shoulder", "lateral", "flat"].flatMap(lift => ["avoid", "do"].map(cue => "./form-check/" + lift + "-" + cue + ".jpg"));
+const SHELL = ["./", "./index.html", "./styles.css?v=2.16.44", "./workout-domain.js?v=2.16.44", "./migration.js?v=2.16.44", "./entry-timing.js?v=2.16.44", "./app.js?v=2.16.44", "./manifest.webmanifest?v=2.16.44", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
