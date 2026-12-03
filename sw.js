@@ -1,12 +1,12 @@
-const CACHE = "workout-2-shell-v80";
+const CACHE = "workout-2-shell-v81";
 const FORM_STILLS = [
-  ...["shoulder", "lateral", "flat", "incline-press", "chest-supported-row", "rear-delt-raise", "hammer-curl"].flatMap(
+  ...["shoulder", "lateral", "flat", "incline-press", "chest-supported-row", "rear-delt-raise", "hammer-curl", "hip-thrust", "reverse-crunch", "farmers-carry"].flatMap(
     lift => ["avoid", "do"].map(cue => "./form-check/" + lift + "-" + cue + ".jpg")
   ),
   "./form-check/triceps-extension-avoid.png",
   "./form-check/triceps-extension-do.png"
 ];
-const SHELL = ["./", "./index.html", "./styles.css?v=2.16.46", "./workout-domain.js?v=2.16.46", "./migration.js?v=2.16.46", "./entry-timing.js?v=2.16.46", "./app.js?v=2.16.46", "./manifest.webmanifest?v=2.16.46", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
+const SHELL = ["./", "./index.html", "./styles.css?v=2.16.47", "./workout-domain.js?v=2.16.47", "./migration.js?v=2.16.47", "./entry-timing.js?v=2.16.47", "./app.js?v=2.16.47", "./manifest.webmanifest?v=2.16.47", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

@@ -1540,7 +1540,7 @@
       stills: "hammer-curl",
       stillSizes: [[372, 507], [372, 507]],
       clipSize: [304, 530],
-      feel: "Feel the front and outer part of your upper arm tighten as you curl, with some work along the thumb side of your forearm. You can feel both on the way down as you control the weight. Keep your wrist in line with your forearm throughout the rep.",
+      feel: "Feel the front and outer part of your upper arm tighten as you curl, with some work along the thumb side of your forearm. You can feel both on the way down as you control the weight.",
       muscles: "Biceps, brachialis, and brachioradialis.",
       alt: ["Side view of a hammer curl with the wrist bent back", "Side view of a hammer curl with the wrist in line with the forearm"]
     },
@@ -1550,7 +1550,7 @@
     },
     "lying-dumbbell-triceps-extension": {
       avoid: "Letting your upper arms swing back.",
-      cue: "Keep your upper arms steady and bend at the elbows.",
+      cue: "Keep your upper arms mostly steady and bend at the elbows.",
       stills: "triceps-extension",
       stillFormat: "png",
       stillSizes: [[1316, 736], [1308, 744]],
@@ -1558,6 +1558,36 @@
       feel: "As the dumbbells lower beside your head, you may feel a gentle stretch along the backs of your upper arms. Feel that same area tighten as you straighten your elbows. Keep your upper arms mostly steady so the movement comes from bending and straightening at the elbows.",
       muscles: "Triceps brachii, including all three heads.",
       alt: ["Lying triceps extension with the upper arms swung back toward the bench", "Lying triceps extension with the upper arms held up as the elbows bend"]
+    },
+    "barbell-hip-thrust": {
+      avoid: "Arching your lower back to finish the lift.",
+      cue: "Keep your ribs down and pause with your hips lifted. The clip shows a dumbbell. For your setup, use a padded barbell across your hip crease.",
+      stills: "hip-thrust",
+      stillSizes: [[360, 682], [360, 682]],
+      clipSize: [540, 1024],
+      feel: "Feel both glutes tighten as you drive your hips up, especially during the pause at the top. Your hamstrings may help, and your abs brace to keep your ribs from lifting. If you mainly feel your lower back working, check whether you are arching to get higher.",
+      muscles: "Gluteus maximus, with help from the hamstrings and abdominal muscles.",
+      alt: ["Dumbbell hip thrust with the ribs lifted and the lower back arched at the top", "Dumbbell hip thrust with ribs down and hips extended at the top"]
+    },
+    "reverse-crunch": {
+      avoid: "Swinging your legs to lift your hips.",
+      cue: "Keep your knees bent at about the same angle as you curl your tailbone off the floor and lower slowly.",
+      stills: "reverse-crunch",
+      stillSizes: [[480, 326], [480, 326]],
+      clipSize: [640, 434],
+      feel: "As you breathe out and curl your pelvis toward your ribs, look for your abs to tighten below your belly button. Keep that tension as you lower your hips slowly. You may also feel the fronts of your hips working to hold your legs up.",
+      muscles: "Rectus abdominis, with the obliques helping to steady your trunk and the hip flexors helping to support your legs.",
+      alt: ["Reverse crunch using a leg swing to lift the hips", "Reverse crunch showing the pelvis curling off the floor"]
+    },
+    "farmer-s-carry": {
+      avoid: "Hunching or swaying as you walk with the weights.",
+      cue: "Stand tall with a dumbbell in each hand and take short, steady steps. Turn slowly on your short lane or march in place.",
+      stills: "farmers-carry",
+      stillSizes: [[360, 678], [360, 678]],
+      clipSize: [540, 1018],
+      feel: "You may notice your fingers and forearms first as you hold the dumbbells. Feel the sides of your waist brace each time a foot lifts, with your upper back helping keep the weights steady at your sides.",
+      muscles: "Forearm grip muscles, upper trapezius, obliques, and spinal erectors.",
+      alt: ["Farmer’s Carry with two dumbbells and a hunched upper body", "Farmer’s Carry with two dumbbells and a tall, steady posture"]
     }
   };
 
