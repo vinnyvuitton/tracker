@@ -1123,6 +1123,7 @@
     var app = document.getElementById("app");
     var oldDialog = document.getElementById("workout-area");
     var workoutScroll = oldDialog?.open ? oldDialog.scrollTop : 0;
+    document.querySelectorAll("[data-form-clip][src]").forEach(function (clip) { clip.pause(); });
     if (state.view === "today") app.innerHTML = renderToday();
     if (state.view === "progress") app.innerHTML = renderProgress();
     if (state.view === "plan") app.innerHTML = renderPlan();
@@ -1213,6 +1214,8 @@
       card.querySelector("[data-strength-details]").hidden = !open;
       card.querySelector("[data-strength-prescription]").hidden = !open;
       card.querySelector("[data-strength-summary]").hidden = open;
+      var formPanel = !open && card.querySelector("[data-form-clip]")?.closest("details");
+      if (formPanel) formPanel.open = false;
     });
   }
 
@@ -1511,18 +1514,24 @@
       avoid: "Elbows flared to 90 degrees from the torso.",
       cue: "Elbows tucked about 45 degrees, lower toward the upper chest, shoulder blades pinned back.",
       stills: "incline-press",
+      feel: "As you lower the dumbbells, you may feel a stretch across your upper chest, below your collarbones. As you press, feel that area tighten while your front shoulders and triceps help move the weights.",
+      muscles: "Upper chest (clavicular pecs), front delts, and triceps.",
       alt: ["Incline press at the bottom with elbows flared", "Incline press at the bottom with elbows closer to the torso"]
     },
     "chest-supported-dumbbell-row": {
       avoid: "Pulling the dumbbells straight up.",
       cue: "Keep your chest on the bench and pull the dumbbells in a slight arc toward your hips.",
       stills: "chest-supported-row",
+      feel: "As you drive your elbows back toward your hips, look for tension along the sides of your back, just below your armpits. Near the top, you may also feel the muscles between your shoulder blades tighten. Your biceps help, especially as your elbows bend.",
+      muscles: "Lats, rhomboids, middle traps, rear delts, and biceps.",
       alt: ["Chest-supported row with a straight vertical dumbbell path", "Chest-supported row with the dumbbell path curving toward the hips"]
     },
     "incline-rear-delt-raise": {
       avoid: "Shrugging or squeezing your shoulder blades together as you raise the weights.",
       cue: "Keep your shoulders down and sweep the dumbbells out to the sides with a soft bend in your elbows.",
       stills: "rear-delt-raise",
+      feel: "Look for effort at the backs of your shoulders as your arms sweep out wide. It may be clearest near the top and on the way down. Some upper-back effort is normal. If you mainly feel your neck working, check whether your shoulders are creeping toward your ears.",
+      muscles: "Rear delts, with help from the middle traps and rhomboids.",
       alt: ["Rear delt raise with the upper back highlighted as the shoulders pull together", "Rear delt raise with both arms sweeping wide and elbows slightly bent"]
     },
     "dumbbell-hammer-curl": {
@@ -1530,6 +1539,9 @@
       cue: "Keep your wrist in line with your forearm.",
       stills: "hammer-curl",
       stillSizes: [[372, 507], [372, 507]],
+      clipSize: [304, 530],
+      feel: "Feel the front and outer part of your upper arm tighten as you curl, with some work along the thumb side of your forearm. You can feel both on the way down as you control the weight. Keep your wrist in line with your forearm throughout the rep.",
+      muscles: "Biceps, brachialis, and brachioradialis.",
       alt: ["Side view of a hammer curl with the wrist bent back", "Side view of a hammer curl with the wrist in line with the forearm"]
     },
     "overhead-dumbbell-triceps-extension": {
@@ -1542,6 +1554,9 @@
       stills: "triceps-extension",
       stillFormat: "png",
       stillSizes: [[1316, 736], [1308, 744]],
+      clipSize: [600, 412],
+      feel: "As the dumbbells lower beside your head, you may feel a gentle stretch along the backs of your upper arms. Feel that same area tighten as you straighten your elbows. Keep your upper arms mostly steady so the movement comes from bending and straightening at the elbows.",
+      muscles: "Triceps brachii, including all three heads.",
       alt: ["Lying triceps extension with the upper arms swung back toward the bench", "Lying triceps extension with the upper arms held up as the elbows bend"]
     }
   };
@@ -1549,7 +1564,7 @@
   function renderStrengthFormCheck(id) {
     var check = STRENGTH_FORM_CHECKS[id];
     if (!check) return "";
-    var stills = check.stills ? '<div class="strength-form-stills">' + ["avoid", "do"].map(function (kind, index) {
+    var stills = check.stills ? '<div class="strength-form-stills"' + (check.feel ? ' hidden' : '') + '>' + ["avoid", "do"].map(function (kind, index) {
       var icon = index === 0 ? "❌" : "✅", label = index === 0 ? "Avoid" : "Do";
       var [width, height] = check.stillSizes?.[index] || [360, 640];
       var file = check.stills + '-' + kind + '.' + (check.stillFormat || 'jpg');
@@ -1557,6 +1572,16 @@
         '</figcaption><img src="./form-check/' + file + '" alt="' + esc(check.alt[index]) +
         '" width="' + width + '" height="' + height + '" loading="lazy" decoding="async"></figure>';
     }).join("") + '</div>' : "";
+    if (check.feel) {
+      var [clipWidth, clipHeight] = check.clipSize || [432, 842];
+      return '<details class="strength-form-check"><summary>Form check</summary><div class="strength-form-clip-body">' +
+        '<video class="strength-form-clip" data-form-clip="./form-check/' + check.stills + '.mp4" width="' + clipWidth +
+        '" height="' + clipHeight + '" controls muted loop playsinline preload="none" aria-label="' +
+        esc("Avoid and Do form demo. Avoid: " + check.avoid) + '"></video>' + stills +
+        '<p><strong>Feel it</strong> ' + esc(check.feel) + '</p>' +
+        '<p><strong>Check your rep</strong> ' + esc(check.cue) + '</p>' +
+        '<p><strong>Muscles worked</strong> ' + esc(check.muscles) + '</p></div></details>';
+    }
     return '<details class="strength-form-check"><summary>Form check</summary><div class="strength-form-cues">' +
       '<p><span aria-hidden="true">❌</span><span><strong>Avoid:</strong> ' + esc(check.avoid) + '</span></p>' +
       '<p><span aria-hidden="true">✅</span><span><strong>Do:</strong> ' + esc(check.cue) + '</span></p>' +
@@ -2851,6 +2876,19 @@
       button.addEventListener("click", function () {
         if (document.activeElement?.matches("[data-exercise-set]")) document.activeElement.blur();
         showStrengthExercise(button.dataset.openStrengthExercise);
+      });
+    });
+    document.querySelectorAll("[data-form-clip]").forEach(function (clip) {
+      var panel = clip.closest("details");
+      clip.addEventListener("error", function () {
+        clip.hidden = true;
+        panel.querySelector(".strength-form-stills").hidden = false;
+      });
+      panel.addEventListener("toggle", function () {
+        if (!panel.open) { clip.pause(); return; }
+        if (!panel.isConnected || clip.hidden) return;
+        if (!clip.hasAttribute("src")) clip.src = clip.dataset.formClip;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) clip.play().catch(function () {});
       });
     });
     document.querySelectorAll("[data-set-action]").forEach(function (button) {
