@@ -3066,11 +3066,16 @@
   function updateExercise(id, field, value) {
     var day = getDay(state.selectedDate);
     if (!day.exercises[id]) day.exercises[id] = {};
-    day.exercises[id][field] = value;
-    if (field === "done") delete day.exercises[id].autoCompleted;
+    var log = day.exercises[id];
+    var targetLoadChanged = field === "load" && log.repTarget != null &&
+      (Domain.numeric(log.load) ?? log.load) !== (Domain.numeric(value) ?? value);
+    if (targetLoadChanged) delete log.repTarget;
+    log[field] = value;
+    if (field === "done") delete log.autoCompleted;
     var planned = exercisesForPlan(planForDate(state.selectedDate));
+    var exercise = planned.find(function (item) { return exerciseId(item.name) === id; });
+    if (targetLoadChanged && exercise?.repTarget != null) log.repTarget = exercise.repTarget;
     if ((field === "done" || field === "loadFeel" && state.selectedDate >= "2026-11-18") && value && !day.exercises[id].load) {
-      var exercise = planned.find(function (item) { return exerciseId(item.name) === id; });
       var initialLoad = initialExerciseLoad(exercise, id, state.selectedDate);
       if (initialLoad != null) day.exercises[id].load = initialLoad;
     }
@@ -3087,6 +3092,7 @@
     var exercise = exercisesForPlan(planForDate(date)).find(function (item) { return exerciseId(item.name) === id; });
     var sets = exercise && exercise.name === "Side Plank" ? sidePlankSets(day.exercises[id]) : exerciseSets(day.exercises[id], exercise || { prescription: "1 set" });
     if (String(sets[index] ?? "") === String(value)) return;
+    if (exercise?.repTarget != null && Domain.numeric(value) > 0) day.exercises[id].repTarget = exercise.repTarget;
     sets[index] = value;
     day.exercises[id].sets = sets;
     if (date >= "2026-11-18" && number(value) > 0 && !day.exercises[id].load &&

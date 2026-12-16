@@ -245,7 +245,9 @@
     };
   }
 
-  function prepareStrengthPlan(plan, date, days, rawPlanForDate, loadOptions) {
+  const SESSION_REP_TARGETS_FROM = "2026-12-15";
+
+  function prepareStrengthLoads(plan, date, days, rawPlanForDate, loadOptions) {
     if (!plan.sections.some(section => section.exercises.some(exercise => exercise.strengthUpdateFrom))) return plan;
     days = days || {};
     return {
@@ -261,7 +263,7 @@
             return {...exercise, prescription, strengthTempo: "3-second lowering · 1-second pause at the bottom", strengthRecommendation: target,
               coachingNote: "Lower for 3 seconds, pause for 1 second at the bottom, then lift smoothly. Build toward 15 clean reps while keeping this tempo. " + exercise.coachingNote};
           }
-          if (exercise.repFirst && target.reason?.endsWith("hit the top of the range on every set")) {
+          if (date < SESSION_REP_TARGETS_FROM && exercise.repFirst && target.reason?.endsWith("hit the top of the range on every set")) {
             return {...exercise, prescription: exercise.prescription.replace(/ to \d+/, ""), strengthRecommendation: target};
           }
           if (exercise.tempoPushUp) {
@@ -277,6 +279,75 @@
         })
       }))
     };
+  }
+
+  function sessionRepRange(prescription) {
+    if (/\b(?:sec(?:onds?)?|min(?:utes?)?)\b/i.test(prescription || "")) return null;
+    return /^(\d+)\s+sets?\s+of\s+(\d+)\s*(?:to|[–—-])\s*(\d+)\b/i.exec(prescription || "");
+  }
+
+  function sessionRepTarget(exercise, id, range, previousDates, days, rawPlanForDate, weight) {
+    const min = Number(range[2]), max = Number(range[3]);
+    const bound = value => Math.min(max, Math.max(min, value));
+    const equipment = exercise.equipment;
+    const weighted = ["dumbbell", "barbell", "kettlebell"].includes(equipment?.type);
+    for (const iso of previousDates) {
+      const log = days[iso].exercises?.[id];
+      if (!log) continue;
+      if (weighted && (weight == null || numeric(log.load) !== weight)) continue;
+      const previous = rawPlanForDate(iso)?.sections.flatMap(section => section.exercises)
+        .find(item => item.name === exercise.name);
+      if (!previous || previous.equipment?.type !== equipment?.type ||
+          previous.equipment?.dumbbells !== equipment?.dumbbells) continue;
+      const values = log.sets?.length ? log.sets : String(log.reps || "").split(/[,/]/);
+      const count = Number(/^(\d+)\s+sets?\b/i.exec(previous.prescription)?.[1] || range[1]);
+      const reps = Array.from({length: count}, (_, index) => numeric(values[index]));
+      const entered = reps.filter(value => Number.isInteger(value) && value >= 0);
+      const savedTarget = numeric(log.repTarget);
+      if (!entered.length && savedTarget == null) continue;
+      const fixed = /^(\d+)\s+sets?\s+of\s+(\d+)\b/i.exec(previous.prescription || "");
+      const hadRange = sessionRepRange(previous.prescription) || (previous.loadCap && weight === previous.loadCap);
+      const target = savedTarget ?? (fixed && !hadRange ? Number(fixed[2]) : Math.min(...entered));
+      if (entered.length !== count || entered.some(value => value < target)) return bound(target);
+      const step = ["slightly-easy", "much-too-easy", "too-light"].includes(log.loadFeel) ? 2 : log.loadFeel === "right" ? 1 : 0;
+      return bound(target + step);
+    }
+    return min;
+  }
+
+  function prepareStrengthPlan(plan, date, days, rawPlanForDate, loadOptions) {
+    const prepared = prepareStrengthLoads(plan, date, days, rawPlanForDate, loadOptions);
+    if (date < SESSION_REP_TARGETS_FROM) return prepared;
+    const previousDates = Object.keys(days || {}).filter(iso => iso < date).sort().reverse();
+    const sections = prepared.sections.map(section => ({
+      ...section,
+      exercises: section.exercises.map(exercise => {
+        if (exercise.name === "Standing Calf Raise" && /^Lower [AB]\b/.test(prepared.title)) {
+          exercise = {...exercise, strengthTempo: "2 second pause at the top, 3 second lowering"};
+        }
+        if (exercise.tempoPushUp) {
+          return {...exercise, prescription: exercise.prescription.replace("of up to 15", "of 15")};
+        }
+        const range = sessionRepRange(exercise.prescription);
+        if (!range) return exercise;
+        const id = exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const log = days?.[date]?.exercises?.[id];
+        const load = exercise.strengthRecommendation || strengthLoad(exercise, id, date, days, rawPlanForDate, loadOptions);
+        const weight = numeric(log?.load) ?? load.adjustedLoadLb;
+        const repTarget = numeric(log?.repTarget) ?? sessionRepTarget(exercise, id, range, previousDates, days, rawPlanForDate, weight);
+        return {...exercise, repTarget, prescription: range[1] + " sets of " + repTarget + exercise.prescription.slice(range[0].length)};
+      })
+    }));
+    if (/^Lower A\b/.test(prepared.title)) {
+      const swingSection = sections.find(section => section.exercises.some(exercise => exercise.name === "Kettlebell Swing"));
+      const deadliftSection = sections.find(section => section.exercises.some(exercise => exercise.name === "Dumbbell Romanian Deadlift"));
+      if (swingSection && deadliftSection) {
+        const [swing] = swingSection.exercises.splice(swingSection.exercises.findIndex(exercise => exercise.name === "Kettlebell Swing"), 1);
+        const deadliftIndex = deadliftSection.exercises.findIndex(exercise => exercise.name === "Dumbbell Romanian Deadlift");
+        deadliftSection.exercises.splice(deadliftIndex + 1, 0, swing);
+      }
+    }
+    return {...prepared, sections};
   }
 
   function strengthLoad(exercise, id, date, days, planForDate, loadOptions) {
