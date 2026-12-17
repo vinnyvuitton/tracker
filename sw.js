@@ -1,4 +1,4 @@
-const CACHE = "workout-2-shell-v82";
+const CACHE = "workout-2-shell-v83";
 const FORM_STILLS = [
   ...["shoulder", "lateral", "flat", "incline-press", "chest-supported-row", "rear-delt-raise", "hammer-curl", "hip-thrust", "reverse-crunch", "farmers-carry"].flatMap(
     lift => ["avoid", "do"].map(cue => "./form-check/" + lift + "-" + cue + ".jpg")
@@ -6,10 +6,11 @@ const FORM_STILLS = [
   "./form-check/triceps-extension-avoid.png",
   "./form-check/triceps-extension-do.png"
 ];
-const SHELL = ["./", "./index.html", "./styles.css?v=2.16.48", "./workout-domain.js?v=2.16.48", "./migration.js?v=2.16.48", "./entry-timing.js?v=2.16.48", "./app.js?v=2.16.48", "./manifest.webmanifest?v=2.16.48", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
+const SHELL = ["./", "./index.html", "./styles.css?v=2.16.49", "./workout-domain.js?v=2.16.49", "./migration.js?v=2.16.49", "./entry-timing.js?v=2.16.49", "./app.js?v=2.16.49", "./manifest.webmanifest?v=2.16.49", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  const requests = SHELL.map(file => new Request(new URL(file, self.location), { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(requests)));
   self.skipWaiting();
 });
 
@@ -22,11 +23,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
   if (!SHELL.some(file => new URL(file, self.location).pathname === url.pathname)) return;
-  event.respondWith(fetch(event.request).then((response) => {
+  const navigation = event.request.mode === "navigate";
+  const network = navigation ? fetch(event.request, { cache: "no-cache" }) : fetch(event.request);
+  event.respondWith(network.then((response) => {
+    if (!response.ok) return response;
     const copy = response.clone();
     caches.open(CACHE).then((cache) => cache.put(event.request, copy));
     return response;
-  }).catch(() => caches.match(event.request)));
+  }).catch(async () => {
+    const saved = await caches.match(event.request);
+    return saved || (navigation ? caches.match(new URL("./", self.location).href) : Response.error());
+  }));
 });
 
 self.addEventListener("push", (event) => {

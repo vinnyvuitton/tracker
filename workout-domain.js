@@ -334,7 +334,10 @@
         const log = days?.[date]?.exercises?.[id];
         const load = exercise.strengthRecommendation || strengthLoad(exercise, id, date, days, rawPlanForDate, loadOptions);
         const weight = numeric(log?.load) ?? load.adjustedLoadLb;
-        const repTarget = numeric(log?.repTarget) ?? sessionRepTarget(exercise, id, range, previousDates, days, rawPlanForDate, weight);
+        const savedTarget = numeric(log?.repTarget);
+        const repTarget = Number.isInteger(savedTarget)
+          ? Math.min(Number(range[3]), Math.max(Number(range[2]), savedTarget))
+          : sessionRepTarget(exercise, id, range, previousDates, days, rawPlanForDate, weight);
         return {...exercise, repTarget, prescription: range[1] + " sets of " + repTarget + exercise.prescription.slice(range[0].length)};
       })
     }));
@@ -413,6 +416,7 @@
   }
 
   root.WorkoutDomain = Object.freeze({
+    sessionRepTargetsFrom: SESSION_REP_TARGETS_FROM,
     strengthLoad: strengthLoad, applyStrengthUpdate, prepareStrengthPlan, numeric: numeric, plainText: plainText, raceGoal: raceGoal,
     migrateNutritionTargets: migrateNutritionTargets, inclineValid: inclineValid,
     cardioIssues: cardioIssues, normalizeCardioOcr: normalizeCardioOcr,

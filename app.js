@@ -2401,7 +2401,13 @@
     DAYS.forEach(function (key) {
       var planDate = addDays(startOfWeek(TODAY), DAYS.indexOf(key));
       var plan = planForDate(planDate);
-      html += '<section class="card"><div class="card-head"><div><p class="eyebrow">' + DAY_NAMES[DAYS.indexOf(key)] + ' · ' + plan.type + '</p><h2>' + esc(plan.title) + '</h2><p>' + esc(plan.subtitle) + '</p></div></div>';
+      var dayLabel = DAY_NAMES[DAYS.indexOf(key)];
+      if (plan.type === "Strength" && planDate < TODAY && TODAY >= Domain.sessionRepTargetsFrom) {
+        planDate = addDays(planDate, 7);
+        plan = planForDate(planDate);
+        dayLabel = formatDate(planDate, { weekday: "long", month: "short", day: "numeric" });
+      }
+      html += '<section class="card"><div class="card-head"><div><p class="eyebrow">' + esc(dayLabel) + ' · ' + plan.type + '</p><h2>' + esc(plan.title) + '</h2><p>' + esc(plan.subtitle) + '</p></div></div>';
       plan.sections.forEach(function (section) {
         html += '<div class="section-label">' + esc(section.label) + '</div>';
         section.exercises.forEach(function (exercise) {
@@ -4587,7 +4593,7 @@
   document.addEventListener("visibilitychange", function () { if (document.hidden && state.revealedPhoto) { state.revealedPhoto = null; render(); } if (!document.hidden) { refreshFiberNudge(); syncCardioCompletion(); syncCardioReceipts(); if (document.getElementById("checkin-output")) { state.timingFetched = {}; refreshCardioTiming(); } if (state.exerciseTimer && state.exerciseTimer.running) acquireTimerWakeLock(); } });
   setInterval(function () { if (!document.hidden) refreshFiberNudge(); }, 60000);
   window.addEventListener("pagehide", function () { state.revealedPhoto = null; releaseTimerWakeLock(); });
-  if ("serviceWorker" in navigator && !localMode) navigator.serviceWorker.register("./sw.js").then(async function (registration) { state.serviceWorker = registration; await refreshNotificationState(); syncCardioReceipts(); render(); }).catch(function () {});
+  if ("serviceWorker" in navigator && !localMode) navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async function (registration) { state.serviceWorker = registration; await refreshNotificationState(); syncCardioReceipts(); render(); }).catch(function () {});
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (event) { var data = event.data || {}; if (data.type === "cardio-complete") completeCardioSession(data.date, data.sessionId, data.durationMinutes); if (data.type === "cardio-timing-ready") { syncCardioReceipts(); state.timingFetched = {}; if (document.getElementById("checkin-output")) refreshCardioTiming(); } });
   loadData();
 })();
