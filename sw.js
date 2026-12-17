@@ -1,4 +1,4 @@
-const CACHE = "workout-2-shell-v83";
+const CACHE = "workout-2-shell-v84";
 const FORM_STILLS = [
   ...["shoulder", "lateral", "flat", "incline-press", "chest-supported-row", "rear-delt-raise", "hammer-curl", "hip-thrust", "reverse-crunch", "farmers-carry"].flatMap(
     lift => ["avoid", "do"].map(cue => "./form-check/" + lift + "-" + cue + ".jpg")
@@ -6,7 +6,7 @@ const FORM_STILLS = [
   "./form-check/triceps-extension-avoid.png",
   "./form-check/triceps-extension-do.png"
 ];
-const SHELL = ["./", "./index.html", "./styles.css?v=2.16.49", "./workout-domain.js?v=2.16.49", "./migration.js?v=2.16.49", "./entry-timing.js?v=2.16.49", "./app.js?v=2.16.49", "./manifest.webmanifest?v=2.16.49", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
+const SHELL = ["./", "./index.html", "./styles.css?v=2.16.50", "./workout-domain.js?v=2.16.50", "./migration.js?v=2.16.50", "./entry-timing.js?v=2.16.50", "./app.js?v=2.16.50", "./manifest.webmanifest?v=2.16.50", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", ...FORM_STILLS];
 
 self.addEventListener("install", (event) => {
   const requests = SHELL.map(file => new Request(new URL(file, self.location), { cache: "reload" }));

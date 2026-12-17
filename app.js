@@ -926,14 +926,85 @@
         Object.values(day.exercises || {}).some(function (log) { return log.done || log.reps; })));
   }
 
+  function raceRunWalkTarget(race, iso, days) {
+    var currentWeek = startOfWeek(iso), week = startOfWeek(race.progressionFrom);
+    var step = 0, lastPain = "", shoesReady = false, canTrySpeed = false, speedTrial = false;
+    function feedback(date) { return days[date]?.cardio?.raceRunWalk || {}; }
+    function registerPain(date) {
+      var run = feedback(date);
+      if (run.during !== "pain" && run.morning !== "pain") return false;
+      lastPain = run.morning === "pain" ? addDays(date, 1) : date;
+      shoesReady = false;
+      return true;
+    }
+    function confirmsStep(run, index) {
+      return run.step === index && run.speed === race.jogMph && run.during === "clear" && run.morning === "clear";
+    }
+    if (iso < addDays(week, 3)) return {step: 0, speed: race.jogMph, speedAvailable: false};
+    for (week = addDays(week, -7); week <= currentWeek; week = addDays(week, 7)) {
+      var wed = addDays(week, 3), sat = addDays(week, 6), previousStep = step;
+      var priorRuns = [feedback(addDays(wed, -7)), feedback(addDays(sat, -7))];
+      var canAdvance = wed >= race.progressionFrom && (!lastPain || wed >= addDays(lastPain, 7)) &&
+        priorRuns.every(function (run) { return confirmsStep(run, previousStep); });
+      if (canAdvance && race.steps[previousStep].minutes === 3 && priorRuns.every(function (run) { return run.newShoes === true; })) shoesReady = true;
+      canTrySpeed = canAdvance && shoesReady && race.steps[previousStep].minutes >= 3 && wed < race.taperDate;
+      speedTrial = canTrySpeed && days[wed]?.cardio?.raceSpeedTrial === true;
+      if (canAdvance && !speedTrial && wed < race.taperDate) step = Math.min(step + 1, race.steps.length - 1);
+      if (wed < iso && registerPain(wed)) step = Math.max(step - 1, 0);
+      if (sat < iso && registerPain(sat)) step = Math.max(step - 1, 0);
+    }
+    var saved = feedback(iso);
+    return {
+      step: race.steps[saved.step] ? saved.step : step,
+      speed: saved.speed ?? (iso === addDays(currentWeek, 3) && speedTrial ? race.trialMph : race.jogMph),
+      speedAvailable: canTrySpeed && iso === addDays(currentWeek, 3),
+      speedTrial: speedTrial && iso === addDays(currentWeek, 3)
+    };
+  }
+
+  function raceRunWalkSession(race, iso, key, days) {
+    var target = raceRunWalkTarget(race, iso, days);
+    var step = race.steps[target.step], taper = iso === race.taperDate;
+    var count = taper ? Math.floor(step.jogs / 2) : step.jogs;
+    var total = taper ? race.taperMinutes : key === "Sat"
+      ? race.saturdays.reduce(function (minutes, entry) { return iso >= entry.from ? entry.minutes : minutes; }, race.totalMinutes)
+      : race.totalMinutes;
+    var walkEnd = total - 5, segments = race.warmup.slice(), cursor = segments.at(-1).end;
+    var note = iso < race.progressionFrom
+      ? "Shin recovery week. Keep the jogs short and stop jogging if shin pain returns."
+      : "Advance one step at most after both runs and both next mornings are shin pain free. Any shin pain means stepping down for at least a week.";
+    for (var i = 1; i <= count; i++) {
+      segments.push(cardio(cursor, cursor + step.minutes, target.speed, 0, "Jog " + i + " of " + count + ". Stop jogging for shin pain or a changed stride."));
+      cursor += step.minutes;
+      segments.push(cardio(cursor, cursor + 1.5, race.walkMph, 0, "Walk for 90 seconds at " + race.walkMph + " mph. Slow down as needed."));
+      cursor += 1.5;
+    }
+    segments.push(cardio(cursor, walkEnd, race.walkMph, 0, "Walk comfortably through minute " + walkEnd + "."), automaticCooldown(walkEnd, total));
+    var outdoors = race.outdoorDates.includes(iso);
+    return {
+      title: total + "-Minute " + (taper ? "Race Week Run/Walk" : "Run/Walk"),
+      subtitle: count + " × " + step.minutes + " min jogs at " + target.speed + " mph · " + total + " min including cooldown",
+      prescription: count + " jogs of " + step.minutes + " min, 90 sec recovery walks, then walk and cool down. " + total + " minutes total.",
+      walkSegments: [cardio(0, 10, 2.5, 0, "Warm up with a comfortable walk."),
+        cardio(10, walkEnd, 3.3, 0, "Walk at a comfortable pace; adjust down as needed."), automaticCooldown(walkEnd, total)],
+      walkPrescription: total + " minutes of comfortable walking, including warmup and cooldown.",
+      note: note,
+      segments: segments,
+      raceRunWalk: { ...target, checkNewShoes: step.minutes === 3 && target.speed === race.jogMph, outdoors: outdoors }
+    };
+  }
+
   function planForDate(iso) {
     var plan = scheduledPlanForDate(iso);
     if (plan.type === "Strength") return Domain.prepareStrengthPlan(plan, iso, state.data.days, scheduledPlanForDate, LOAD_OPTIONS);
     if (iso < "2026-11-10" || plan.type !== "Cardio" || plan.outdoorTrial) return plan;
     var session = state.data.days[iso] && state.data.days[iso].cardio;
-    var outdoors = Boolean(session && session.location === "outdoors");
+    var outdoors = session?.location ? session.location === "outdoors" : Boolean(plan.raceRunWalk?.outdoors);
     var dated = state.coaching && state.coaching.status === "approved" && state.coaching.cardioSessions && state.coaching.cardioSessions[iso];
-    var route = dated && dated.outdoorSession;
+    var route = plan.raceRunWalk?.outdoors ? {
+      title: "Lakefront Trail Run/Walk", subtitle: cardioDuration(plan) + " minutes · follow the timed intervals at a comfortable outdoor effort",
+      exerciseName: "Lakefront Trail Run/Walk", prescription: cardioDuration(plan) + " minutes total. Follow today’s walking and jogging times."
+    } : dated && dated.outdoorSession;
     var selected = Object.assign({}, plan, { locationChoice: true, outdoorTrial: outdoors });
     if (!outdoors) return selected;
     return Object.assign(selected, {
@@ -958,10 +1029,15 @@
     var key = DAYS.includes(override) ? override : dayKey(iso), plan = PLAN[key];
     if (state.coaching && state.coaching.status === "approved" && iso >= state.coaching.weekStart) {
       var datedCardio = state.coaching.cardioSessions && state.coaching.cardioSessions[iso];
+      var race = state.coaching.raceRunWalk;
+      if (race && iso === race.restDate && plan.type !== "Strength") {
+        return {type: "Recovery", title: "Pre-Race Rest Day", subtitle: "Rest ahead of the Shamrock Shuffle 8K tomorrow.", sections: []};
+      }
+      var raceSession = race && iso >= race.from && iso <= race.taperDate && (key === "Wed" || key === "Sat") && plan.type === "Cardio";
       var cardioProgression = state.coaching.cardioProgression;
       if (!datedCardio && cardioProgression && iso >= cardioProgression.from) datedCardio = cardioProgression.session;
       if (!datedCardio && state.coaching.cardioDefaults && iso >= state.coaching.cardioDefaults.from) datedCardio = state.coaching.cardioDefaults.session;
-      if (datedCardio && datedCardio.mode === "outdoor" && plan.type === "Cardio") return {
+      if (!raceSession && datedCardio && datedCardio.mode === "outdoor" && plan.type === "Cardio") return {
         type: "Cardio",
         title: datedCardio.title,
         subtitle: datedCardio.subtitle,
@@ -975,7 +1051,9 @@
       };
       var ladder = state.coaching.runWalkLadder;
       var runWalkProgression = null, scheduledTarget = null;
-      if (ladder && iso >= ladder.from && (key === "Wed" || key === "Sat") && plan.type === "Cardio") {
+      if (raceSession) {
+        datedCardio = raceRunWalkSession(race, iso, key, state.data.days);
+      } else if (ladder && iso >= ladder.from && (key === "Wed" || key === "Sat") && plan.type === "Cardio") {
         var days = state.data.days || {};
         var steps = ladder.steps.filter(function (step) { return step.from <= iso; });
         var selected = days[iso]?.cardio?.runWalkStep;
@@ -1010,11 +1088,13 @@
           speedTrialAvailable: false, shortTrialAvailable: false, expressSegments: null,
           walkOnlyAvailable: true, walkOnlyEnabled: walkOnly,
           progressionConfirmation: condition ? {label: condition.label, ready: progressionReady} : null,
+          ...(datedCardio.raceRunWalk ? {raceRunWalk: datedCardio.raceRunWalk} : {}),
           ...(runWalkProgression ? {runWalkProgression: runWalkProgression} : {}),
           ...(scheduledTarget ? {scheduledRunWalkTarget: scheduledTarget} : {}),
           cardioSegments: walkOnly ? datedCardio.walkSegments : datedCardio.segments,
           completionMessage: datedCardio.completionMessage,
           sections: [{ label: "Treadmill", exercises: [Object.assign({}, plan.sections[0].exercises[0], {
+            ...(raceSession ? {displayName: walkOnly ? "Treadmill Walk" : "Treadmill Run/Walk"} : {}),
             prescription: walkOnly ? (datedCardio.walkPrescription || "60 minutes comfortable level walking, including warmup and cooldown") : (datedCardio.prescription || "60 minutes total · eight 1-minute jogs with 90-second walk recoveries"),
             coachingNote: datedCardio.note
           })] }]
@@ -1852,7 +1932,7 @@
         var route = savedRoute ? '<p>Previously recorded route · ' + esc(savedRoute.durationMinutes ?? "Unknown") +
           ' min · ' + esc(savedRoute.distanceMiles ?? "Unknown") + ' mi</p>' : '';
         var logButton = state.selectedDate <= TODAY ? '<button type="button" class="secondary" data-log-outdoor-cardio>Log cardio</button>' : '';
-        return html + '<p class="notice">Use your own timer outdoors and follow the times above.</p>' + route + logButton;
+        return html + '<p class="notice">Use your own timer outdoors and follow the times above.</p>' + route + logButton + renderRaceRunWalkCheck(day, plan);
       }
       return html + renderCardioWarnings(result) + '<p class="notice">Use your own timer outdoors and follow the times above. Choose a route you can shorten and turn back when needed.</p><div class="treadmill-result"><strong>Route result</strong><div class="treadmill-fields"><label>Recorded total, min<input data-cardio-result="durationMinutes" type="number" min="0.1" step="0.1" value="' + esc(result.durationMinutes == null ? "" : result.durationMinutes) + '"></label><label>Distance, mi<input data-cardio-result="distanceMiles" type="number" min="0" step="0.01" value="' + esc(result.distanceMiles == null ? "" : result.distanceMiles) + '"></label></div><small>Record elapsed time, including walk intervals and pauses. Keep travel to the route separate.</small></div>';
     }
@@ -1862,6 +1942,7 @@
       html += '</div><p class="notification-status">' + (state.notificationEnabled ? "You can switch to YouTube—push alerts will tell you every incline and speed change." : "Enable notifications first so alerts can reach you while YouTube is open.") + '</p>';
     }
     if (state.cardioCountdown && state.cardioCountdown.date === state.selectedDate) html += renderCardioCountdown();
+    html += renderRaceRunWalkCheck(day, plan);
     html += renderTreadmillResult(day, plan);
     return html;
   }
@@ -1869,6 +1950,35 @@
   function cardioChecklistRow(id, label, checked, disabled) {
     return '<label class="cardio-check-row"><input id="' + id + '" type="checkbox"' +
       (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + label + '</span></label>';
+  }
+
+  function renderRaceRunWalkCheck(day, plan) {
+    var iso = state.selectedDate;
+    if (!plan.raceRunWalk || iso > TODAY || day.cardio?.status === "active" || state.cardioStartingDate === iso || state.cardioCountdown?.date === iso) return "";
+    var check = day.cardio?.raceRunWalk || {};
+    function choice(field, label, pairs, disabled) {
+      return '<label class="field">' + esc(label) + '<select data-race-run-check="' + field + '"' + (disabled ? ' disabled' : '') + '>' +
+        pairs.map(function ([value, text]) {
+          return '<option value="' + value + '"' + ((check[field] || "") === value ? ' selected' : '') + '>' + esc(text) + '</option>';
+        }).join("") + '</select></label>';
+    }
+    return '<details class="cardio-option-details"><summary>Shin check-in</summary>' +
+      choice("during", "During the run", [["", "Not recorded"], ["clear", "All jogs finished, no shin pain"], ["pain", "Shin pain"], ["shortened", "Jogging shortened or skipped"]].filter(function ([value]) { return value !== "clear" || !plan.walkOnlyEnabled; })) +
+      choice("morning", "The next morning", [["", "Not recorded"], ["clear", "No shin pain"], ["pain", "Shin pain"]], iso >= TODAY) +
+      (iso >= TODAY ? '<p class="notification-status">Reopen this workout tomorrow morning to log how your shins feel.</p>' : '') +
+      (plan.raceRunWalk.checkNewShoes ? cardioChecklistRow("race-run-new-shoes", "I wore my new running shoes", check.newShoes, false) : "") +
+      '</details>';
+  }
+
+  function saveRaceRunWalkCheck(field, value) {
+    var iso = state.selectedDate, plan = planForDate(iso), target = plan.raceRunWalk;
+    var cardioLog = state.data.days[iso]?.cardio;
+    if (!target || iso > TODAY || cardioLog?.status === "active" || state.cardioStartingDate === iso || state.cardioCountdown?.date === iso) return;
+    if (field === "during" && (!["", "clear", "pain", "shortened"].includes(value) || value === "clear" && plan.walkOnlyEnabled)) return;
+    if (field === "morning" && (iso >= TODAY || !["", "clear", "pain"].includes(value))) return;
+    if (field === "newShoes" && !target.checkNewShoes) return;
+    getDay(iso).cardio.raceRunWalk = {step: target.step, speed: target.speed, ...cardioLog?.raceRunWalk, [field]: value};
+    queueSave(false);
   }
 
   function renderCardioStartChoices(plan, duration, active, complete) {
@@ -1895,6 +2005,9 @@
     }
     if (plan.walkOnlyAvailable) {
       html += cardioChecklistRow("cardio-walk-only", "Walk only today", plan.walkOnlyEnabled, locked);
+    }
+    if (plan.raceRunWalk?.speedAvailable) {
+      html += cardioChecklistRow("race-run-speed-trial", "Try 6 mph at the same jog length", plan.raceRunWalk.speedTrial, locked || plan.walkOnlyEnabled);
     }
     if (!plan.outdoorTrial && state.cardioMode !== "express") {
       var trialLocked = active || complete || Boolean(state.cardioCountdown && state.cardioCountdown.date === state.selectedDate);
@@ -3040,6 +3153,18 @@
       getDay(state.selectedDate).cardio.progressionReady = progressionReady.checked;
       queueSave(true);
     });
+    var raceSpeedTrial = document.getElementById("race-run-speed-trial");
+    if (raceSpeedTrial) raceSpeedTrial.addEventListener("change", function () {
+      var plan = planForDate(state.selectedDate);
+      if (cardioLocationLocked(state.selectedDate) || !plan.raceRunWalk?.speedAvailable || plan.walkOnlyEnabled) return;
+      getDay(state.selectedDate).cardio.raceSpeedTrial = raceSpeedTrial.checked;
+      queueSave(true);
+    });
+    document.querySelectorAll("[data-race-run-check]").forEach(function (input) {
+      input.addEventListener("change", function () { saveRaceRunWalkCheck(input.dataset.raceRunCheck, input.value); });
+    });
+    var raceNewShoes = document.getElementById("race-run-new-shoes");
+    if (raceNewShoes) raceNewShoes.addEventListener("change", function () { saveRaceRunWalkCheck("newShoes", raceNewShoes.checked); });
     document.querySelectorAll("[data-cardio-result]").forEach(function (input) {
       if (input.dataset.cardioResult === "durationMinutes") input.addEventListener("input", function () {
         var warnings = document.querySelector("#workout-area [data-cardio-warnings]");
@@ -4058,6 +4183,9 @@
       var day = getDay(state.selectedDate);
       var previousCardio = day.cardio;
       day.cardio = { ...day.cardio, resultLocation: day.cardio.result ? Domain.cardioResultLocation(day.cardio) : undefined, sessionId: result.id, startedAt: result.startedAt, status: "active", durationMinutes: duration, completedAt: "", result: day.cardio && day.cardio.result || null, workSpeedTrial: Boolean(plan.speedTrialAvailable && day.cardio && day.cardio.workSpeedTrial), shortSpeedInclineTrial: Boolean(plan.shortTrialAvailable && plan.shortTrialEnabled && state.cardioMode !== "express"), mode: state.cardioMode, location: "treadmill", walkOnly: Boolean(plan.walkOnlyAvailable && plan.walkOnlyEnabled) };
+      if (plan.raceRunWalk) {
+        day.cardio.raceRunWalk = {step: plan.raceRunWalk.step, speed: plan.raceRunWalk.speed, ...previousCardio.raceRunWalk};
+      }
       entryTimingTracker.inherit(previousCardio, day.cardio);
       state.cardioCountdown = { date: state.selectedDate, startedAt: result.startedAt, first: first, remaining: number(result.countdownSeconds) || 5, go: false };
       startCardioStatusPolling();
